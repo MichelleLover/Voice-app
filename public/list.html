@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Все обращения</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background: #4CAF50;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+        a {
+            display: inline-block;
+            margin-bottom: 20px;
+            color: #2196F3;
+        }
+    </style>
+</head>
+<body>
+    <a href="/">← Назад к записи</a>
+    <h1>📋 Все голосовые обращения</h1>
+    <table id="callsTable">
+        <thead>
+            <tr><th>ID</th><th>Дата/время</th><th>Текст</th></tr>
+        </thead>
+        <tbody id="callsBody">
+            <tr><td colspan="3">Загрузка...</td></tr>
+        </tbody>
+    </table>
+
+    <script>
+        async function loadCalls() {
+            try {
+                const response = await fetch('/api/calls');
+                const calls = await response.json();
+                
+                const tbody = document.getElementById('callsBody');
+                if (calls.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="3">Нет обращений</td></tr>';
+                    return;
+                }
+                
+                tbody.innerHTML = calls.reverse().map(call => `
+                    <tr>
+                        <td>${call.id}</td>
+                        <td>${new Date(call.timestamp).toLocaleString('ru-RU')}</td>
+                        <td>${escapeHtml(call.text)}</td>
+                    </tr>
+                `).join('');
+            } catch (err) {
+                console.error(err);
+                document.getElementById('callsBody').innerHTML = '<tr><td colspan="3">Ошибка загрузки</td></tr>';
+            }
+        }
+        
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        loadCalls();
+        setInterval(loadCalls, 5000); // обновление каждые 5 секунд
+    </script>
+</body>
+</html>

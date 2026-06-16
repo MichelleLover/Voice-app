@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Голосовой ввод</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            text-align: center;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        #result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f0f0f0;
+            border-radius: 5px;
+            min-height: 100px;
+        }
+        .status {
+            color: #666;
+            margin: 10px;
+        }
+        a {
+            display: inline-block;
+            margin-top: 20px;
+            color: #2196F3;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎤 Голосовой ввод</h1>
+    <button id="recordBtn">🎙️ Начать запись</button>
+    <div class="status" id="status">Готов к записи</div>
+    <div id="result">
+        <strong>Распознанный текст:</strong><br>
+        <span id="text">—</span>
+    </div>
+    <a href="/list.html">📋 Посмотреть все обращения</a>
+
+    <script>
+        const recordBtn = document.getElementById('recordBtn');
+        const statusDiv = document.getElementById('status');
+        const textSpan = document.getElementById('text');
+        
+        let recognition = null;
+        
+        // Проверка поддержки Web Speech API
+        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ru-RU';
+            recognition.continuous = false;
+            recognition.interimResults = false;
+            
+            recognition.onstart = () => {
+                recordBtn.disabled = true;
+                recordBtn.textContent = '🎙️ Запись...';
+                statusDiv.textContent = '🎙️ Говорите...';
+                statusDiv.style.color = 'green';
+            };
+            
+            recognition.onresult = async (event) => {
+                const text = event.results[0][0].transcript;
+                textSpan.textContent = text;
+                statusDiv.textContent = '✅ Распознано! Отправка...';
+                
+                // Отправка на сервер
+                try {
+                    const response = await fetch('/api/call', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text: text })
+                    });
+                    
+                    const data = await response.json();
+                    if (data.success) {
+                        statusDiv.textContent = '✅ Обращение сохранено!';
+                        setTimeout(() => {
+                            statusDiv.textContent = 'Готов к записи';
+                        }, 2000);
+                    } else {
+                        statusDiv.textContent = '❌ Ошибка сохранения';
+                    }
+                } catch (err) {
+                    console.error(err);
+                    statusDiv.textContent = '❌ Ошибка отправки';
+                }
+                
+                recordBtn.disabled = false;
+                recordBtn.textContent = '🎙️ Начать запись';
+            };
+            
+            recognition.onerror = (event) => {
+                console.error(event);
+                statusDiv.textContent = '❌ Ошибка: ' + event.error;
+                recordBtn.disabled = false;
+                recordBtn.textContent = '🎙️ Начать запись';
+            };
+            
+            recognition.onend = () => {
+                if (recordBtn.disabled && recordBtn.textContent === '🎙️ Запись...') {
+                    recordBtn.disabled = false;
+                    recordBtn.textContent = '🎙️ Начать запись';
+                    statusDiv.textContent = '⏸️ Запись завершена';
+                }
+            };
+            
+            recordBtn.onclick = () => {
+                textSpan.textContent = '—';
+                recognition.start();
+            };
+        } else {
+            statusDiv.textContent = '❌ Ваш браузер не поддерживает голосовой ввод';
+            recordBtn.disabled = true;
+        }
+    </script>
+</body>
+</html>
